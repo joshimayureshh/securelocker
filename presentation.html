@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Technical Presentation | Member 1 - Mayuresh Joshi | Secure Locker</title>
+    <!-- Modern Typography & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0b57d0;
+            --primary-dark: #0842a0;
+            --primary-light: #d3e3fd;
+            --mit-blue: #003366;
+            --mit-cyan: #0088cc;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --border: #e2e8f0;
+            --accent-green: #10b981;
+            --accent-purple: #8b5cf6;
+            --accent-amber: #f59e0b;
+            --accent-red: #ef4444;
+            --shadow-sm: 0 2px 8px rgba(0,0,0,0.04);
+            --shadow-md: 0 10px 30px rgba(0,0,0,0.08);
+            --shadow-lg: 0 20px 50px rgba(0,0,0,0.12);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0f172a;
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Top Header / App Bar */
+        .deck-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 64px;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            z-index: 100;
+            color: white;
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-pill {
+            background: linear-gradient(135deg, #0b57d0, #0088cc);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .brand-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-ctrl {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: white;
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .btn-ctrl:hover {
+            background: rgba(255, 255, 255, 0.18);
+            transform: translateY(-1px);
+        }
+
+        .btn-ctrl.active {
+            background: #0b57d0;
+            border-color: #3b82f6;
+        }
+
+        /* Presentation Stage / Slide Box */
+        .stage-container {
+            width: 92vw;
+            max-width: 1240px;
+            height: 80vh;
+            max-height: 720px;
+            background: #ffffff;
+            border-radius: 24px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            margin-top: 40px;
+        }
+
+        /* Slide Viewport */
+        .slide-viewport {
+            flex: 1;
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            padding: 40px 48px;
+        }
+
+        .slide {
+            display: none;
+            opacity: 0;
+            transform: translateY(12px) scale(0.99);
+            transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            height: 100%;
+            flex-direction: column;
+        }
+
+        .slide.active {
+            display: flex;
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        /* Slide Content Components */
+        .slide-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+            align-self: flex-start;
+            border: 1px solid #bfdbfe;
+        }
+
+        .slide-title {
+            font-size: 28px;
+            font-weight: 800;
+            color: #0f172a;
+            letter-spacing: -0.5px;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .slide-subtitle {
+            font-size: 15px;
+            color: #64748b;
+            margin-bottom: 24px;
+        }
+
+        /* Grid Systems */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            flex: 1;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            flex: 1;
+        }
+
+        .grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            flex: 1;
+        }
+
+        /* Cards */
+        .card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.2s;
+        }
+
+        .card:hover {
+            border-color: #cbd5e1;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .card.featured {
+            background: #f0f7ff;
+            border: 1.5px solid #bfdbfe;
+        }
+
+        .card.success {
+            background: #f0fdf4;
+            border: 1.5px solid #bbf7d0;
+        }
+
+        .card-icon {
+            font-size: 28px;
+            margin-bottom: 12px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 8px;
+        }
+
+        .card-desc {
+            font-size: 13.5px;
+            color: #475569;
+            line-height: 1.55;
+        }
+
+        .card-list {
+            list-style: none;
+            margin-top: 10px;
+            font-size: 13px;
+            color: #334155;
+        }
+
+        .card-list li {
+            padding: 4px 0;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .card-list li::before {
+            content: "✦";
+            color: var(--primary);
+            font-weight: bold;
+        }
+
+        /* Architecture Diagram Boxes */
+        .arch-box {
+            background: #0f172a;
+            color: #e2e8f0;
+            border-radius: 14px;
+            padding: 16px 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12.5px;
+            line-height: 1.6;
+            overflow-x: auto;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .arch-highlight {
+            color: #38bdf8;
+            font-weight: 600;
+        }
+
+        .arch-key {
+            color: #f472b6;
+        }
+
+        .arch-val {
+            color: #4ade80;
+        }
+
+        /* Pill Badges */
+        .tech-pill {
+            display: inline-block;
+            background: #e2e8f0;
+            color: #334155;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-right: 4px;
+            margin-bottom: 4px;
+        }
+
+        /* Bottom Controls / Progress Bar */
+        .deck-footer {
+            height: 60px;
+            background: #ffffff;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 32px;
+            position: relative;
+        }
+
+        .progress-bar-wrap {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: #e2e8f0;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #0b57d0, #0088cc);
+            width: 8.33%;
+            transition: width 0.3s ease;
+        }
+
+        .slide-counter {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #64748b;
+        }
+
+        .nav-buttons {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-btn {
+            background: #0f172a;
+            color: white;
+            border: none;
+            padding: 9px 20px;
+            border-radius: 100px;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .nav-btn:hover {
+            background: #1e293b;
+            transform: translateY(-1px);
+        }
+
+        .nav-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .nav-btn.primary {
+            background: #0b57d0;
+        }
+
+        .nav-btn.primary:hover {
+            background: #0842a0;
+        }
+
+        /* Speaker Notes Panel */
+        .speaker-notes-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #1e293b;
+            color: #f8fafc;
+            border-top: 2px solid #3b82f6;
+            padding: 20px 32px;
+            z-index: 99;
+            transform: translateY(100%);
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            max-height: 220px;
+            overflow-y: auto;
+            box-shadow: 0 -10px 30px rgba(0,0,0,0.3);
+        }
+
+        .speaker-notes-panel.open {
+            transform: translateY(0);
+        }
+
+        .speaker-notes-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #93c5fd;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .speaker-notes-body {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #e2e8f0;
+        }
+
+        /* MIT CSN Logo Header Bar inside Slide 1 */
+        .mit-badge-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 16px;
+            margin-bottom: 24px;
+        }
+
+        .mit-logo-text {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            color: var(--mit-blue);
+        }
+
+        .mit-logo-text span {
+            color: var(--mit-cyan);
+        }
+
+        .mit-tagline {
+            font-size: 11px;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        /* Status Callouts */
+        .callout {
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            margin-top: 14px;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            line-height: 1.5;
+        }
+
+        .callout-info {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+        }
+
+        .callout-success {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #166534;
+        }
+
+        .callout-warning {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+        }
+
+        /* Quick Slide Drawer Modal */
+        .slide-drawer-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 200;
+            padding: 40px;
+            overflow-y: auto;
+        }
+
+        .slide-drawer-grid {
+            max-width: 1100px;
+            margin: 40px auto 0;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+
+        .slide-thumb-card {
+            background: #ffffff;
+            border-radius: 14px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .slide-thumb-card:hover {
+            transform: translateY(-3px);
+            border-color: #3b82f6;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        .slide-thumb-card.active {
+            border-color: #0b57d0;
+            background: #eff6ff;
+        }
+
+        .thumb-num {
+            font-size: 11px;
+            font-weight: 800;
+            color: #0b57d0;
+            text-transform: uppercase;
+        }
+
+        .thumb-title {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-top: 4px;
+        }
+
+        @media (max-width: 900px) {
+            .grid-2, .grid-3, .grid-4 {
+                grid-template-columns: 1fr;
+            }
+            .slide-viewport {
+                padding: 24px;
+            }
+            .stage-container {
+                height: 85vh;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TOP HEADER -->
+    <header class="deck-header">
+        <div class="header-brand">
+            <span class="brand-pill">MIT CSN</span>
+            <div class="brand-title">
+                <span>🔒 Secure Locker</span>
+                <span style="color: #64748b; font-weight: 400;">| Technical Presentation</span>
+            </div>
+        </div>
+
+        <div class="header-controls">
+            <button class="btn-ctrl" onclick="toggleSlideDrawer()">📑 Slide Index</button>
+            <button class="btn-ctrl" id="notesToggleBtn" onclick="toggleNotes()">🎙️ Speaker Notes (N)</button>
+            <button class="btn-ctrl" onclick="toggleFullScreen()">⛶ Fullscreen (F)</button>
+        </div>
+    </header>
+
+    <!-- MAIN SLIDE STAGE -->
+    <main class="stage-container" id="presentationStage">
+        <div class="slide-viewport">
+
+            <!-- SLIDE 1: TITLE & CANDIDATE PROFILE -->
+            <section class="slide active" data-slide="1">
+                <div class="mit-badge-row">
+                    <div>
+                        <div class="mit-logo-text">MIT <span>CSN</span></div>
+                        <div class="mit-tagline">Nurturing Growth, Shaping the Future Since 1975</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <span class="tech-pill" style="background:#0b57d0; color:white;">B.Tech Project</span>
+                        <span class="tech-pill">Technical Review II</span>
+                    </div>
+                </div>
+
+                <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
+                    <div class="slide-badge">Project Technical Presentation</div>
+                    <h1 class="slide-title" style="font-size: 34px;">Secure Locker — Digital Cloud Vault</h1>
+                    <p class="slide-subtitle" style="font-size: 16px; margin-bottom: 28px;">
+                        Architecture, Cryptographic Systems, Data Storage & Assigned Functional Modules
+                    </p>
+
+                    <div class="grid-2">
+                        <div class="card featured">
+                            <div class="card-title" style="color: #0b57d0; font-size: 17px;">👤 Presenter & Module Lead</div>
+                            <div style="font-size: 15px; font-weight: 700; color: #0f172a; margin-top: 4px;">Mayuresh Joshi (Member 1)</div>
+                            <ul class="card-list" style="margin-top: 12px;">
+                                <li><strong>Primary Responsibilities:</strong> Dedicated Gmail OTP Authentication, In-Window File Preview & Media Player, Time-Limited Link Sharing, File Rename Engine & UI Framework.</li>
+                                <li><strong>Tech Stack:</strong> PHP 8.2 (Pure Engine), PostgreSQL, AES-256-CBC, OpenSSL, Socket SMTP.</li>
+                            </ul>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-title">🎯 Key Technical Focus Areas</div>
+                            <ul class="card-list">
+                                <li><strong>Data Storage Architecture:</strong> Separation of PostgreSQL Metadata & Encrypted Disk Files.</li>
+                                <li><strong>Cryptographic Defense:</strong> Dynamic AES-256-CBC with randomized IVs and Bcrypt hashing.</li>
+                                <li><strong>Server-Side Validation:</strong> Strict password policy enforcement & granular error handling.</li>
+                                <li><strong>Cloud Deployment:</strong> Dockerized containerization on Render.com with custom SMTP.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 2: MY PRIMARY TASKS OVERVIEW (IMAGE 1 & 2 MAPPING) -->
+            <section class="slide" data-slide="2">
+                <div class="slide-badge">Individual Contribution</div>
+                <h2 class="slide-title">Member 1 (Mayuresh Joshi) — Primary Tasks</h2>
+                <p class="slide-subtitle">Detailed breakdown of the core modules developed and integrated into Secure Locker.</p>
+
+                <div class="grid-3">
+                    <div class="card featured">
+                        <div class="card-icon">📧</div>
+                        <div class="card-title">1. Dedicated Gmail OTP Auth</div>
+                        <p class="card-desc">Engineered a pure PHP TLS socket SMTP engine to deliver 6-digit verification codes for password recovery with a 15-min expiry window.</p>
+                        <div class="callout callout-info" style="margin-top: 10px; font-size: 11.5px;">Includes strict server-side password validation & step-by-step error alerts.</div>
+                    </div>
+
+                    <div class="card featured">
+                        <div class="card-icon">⌛</div>
+                        <div class="card-title">2. Time-Limited Link Sharing</div>
+                        <p class="card-desc">Created expiring public share links governed by 64-char crypto tokens, automatic timestamp invalidation, and download throttling.</p>
+                    </div>
+
+                    <div class="card featured">
+                        <div class="card-icon">▶️</div>
+                        <div class="card-title">3. In-Window Preview & Media</div>
+                        <p class="card-desc">Implemented a real-time streaming preview system allowing instant viewing of videos, audio, PDFs, images, and code in-modal without new tabs.</p>
+                    </div>
+                </div>
+
+                <div class="grid-2" style="margin-top: 16px; flex: 0.8;">
+                    <div class="card">
+                        <div class="card-title">⚙️ 4. File Rename Engine</div>
+                        <p class="card-desc">Asynchronous AJAX renaming system that preserves the original file extension, sanitizes filename characters, and records database audit logs.</p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">🎨 5. UI Framework & Architecture</div>
+                        <p class="card-desc">Architected the responsive UI framework featuring light/dark mode engines, glassmorphism tokens, and mobile bottom navigation drawer.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 3: DATA STORAGE ARCHITECTURE (WHERE IS DATA STORED?) -->
+            <section class="slide" data-slide="3">
+                <div class="slide-badge">Storage & Database Architecture</div>
+                <h2 class="slide-title">Where is Data Stored? — Hybrid Storage Model</h2>
+                <p class="slide-subtitle">Clear architectural separation of structured relational metadata vs. encrypted physical binary blobs.</p>
+
+                <div class="grid-2">
+                    <div class="card featured">
+                        <div class="card-title" style="color: #0b57d0;">🏛️ 1. PostgreSQL Database (`secure_locker`)</div>
+                        <p class="card-desc"><strong>Stores relational data, credentials, and cryptographic keys:</strong></p>
+                        <ul class="card-list">
+                            <li><strong>`users` Table:</strong> ID, Name, Email, Bcrypt Password Hash, Reset Tokens.</li>
+                            <li><strong>`files` Table:</strong> File Name, Size, MIME Type, User Ownership (FK).</li>
+                            <li><strong>Cryptographic Columns:</strong> 64-character Hex AES-256 Key & 32-character Hex IV.</li>
+                            <li><strong>`file_shares` & `activities`:</strong> Share tokens, expiry dates, and audit log events.</li>
+                        </ul>
+                    </div>
+
+                    <div class="card success">
+                        <div class="card-title" style="color: #166534;">📁 2. Physical File System (`/uploads/` Directory)</div>
+                        <p class="card-desc"><strong>Stores raw encrypted binary payloads (Ciphertext):</strong></p>
+                        <ul class="card-list">
+                            <li>Files are encrypted with <strong>AES-256-CBC</strong> before being written to disk.</li>
+                            <li>No plaintext data exists on the hard drive.</li>
+                            <li>Physical file names use UUIDs to prevent directory traversal attacks.</li>
+                            <li><strong>Zero-BLOB Advantage:</strong> Keeps PostgreSQL lightweight and fast while supporting 100MB+ file uploads.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="arch-box" style="margin-top: 14px;">
+                    <span class="arch-highlight">STORAGE PIPELINE:</span> Upload File ➔ Generate 32-byte AES Key & 16-byte IV ➔ <span class="arch-val">openssl_encrypt()</span> ➔ Save Ciphertext to <span class="arch-key">/uploads/</span> ➔ Store Key + IV + Metadata in <span class="arch-key">PostgreSQL</span>.
+                </div>
+            </section>
+
+            <!-- SLIDE 4: DATABASE SCHEMA & ENTITY RELATIONSHIP -->
+            <section class="slide" data-slide="4">
+                <div class="slide-badge">Database Design</div>
+                <h2 class="slide-title">PostgreSQL Database Schema & Constraints</h2>
+                <p class="slide-subtitle">Enterprise relational schema with foreign key cascades, regex constraints, and optimized B-tree indexes.</p>
+
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-title">🗄️ Relational Tables Overview</div>
+                        <div class="arch-box" style="font-size: 11.5px;">
+<span class="arch-highlight">users</span> (id PK, name, email UNIQUE, password_hash, reset_token, reset_expires_at)
+  │
+  ├── 1:N ── <span class="arch-highlight">files</span> (id PK, user_id FK, file_name, file_size, encryption_key, iv, is_favorite)
+  │            │
+  │            └── 1:N ── <span class="arch-highlight">file_shares</span> (id PK, file_id FK, share_token UNIQUE, expires_at, max_downloads)
+  │
+  └── 1:N ── <span class="arch-highlight">activities</span> (id PK, user_id FK, activity_type, description, created_at)
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">🛡️ Constraints & Integrity Rules</div>
+                        <ul class="card-list">
+                            <li><strong>Cascading Deletion (`ON DELETE CASCADE`):</strong> Deleting a user automatically purges all their files, shares, and activity logs without leaving orphaned data.</li>
+                            <li><strong>Email Format Check:</strong> PostgreSQL regex constraint ensuring valid RFC email formatting.</li>
+                            <li><strong>Encryption Key Length:</strong> Strict constraint checking `LENGTH(encryption_key) = 64` and `LENGTH(iv) = 32`.</li>
+                            <li><strong>Performance Indexes:</strong> B-Tree indexing on `users(email)`, `files(user_id)`, and `files(is_favorite)`.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 5: SERVER-SIDE PASSWORD VALIDATION & AUTHENTICATION -->
+            <section class="slide" data-slide="5">
+                <div class="slide-badge">Mentor Feedback Point 1 & 3</div>
+                <h2 class="slide-title">Server-Side Password Validation & Login Error Engine</h2>
+                <p class="slide-subtitle">Strict server-side validation policy combined with granular feedback at every step of authentication.</p>
+
+                <div class="grid-2">
+                    <div class="card featured">
+                        <div class="card-title">🔐 Server-Side Password Policy (`validatePasswordPolicy`)</div>
+                        <p class="card-desc">Enforced on backend across <strong>Registration</strong>, <strong>Forgot Password</strong>, and <strong>Profile Updates</strong>:</p>
+                        <ul class="card-list" style="margin-top: 8px;">
+                            <li><span style="color:#16a34a; font-weight:700;">✓</span> <strong>Length:</strong> Minimum 8 characters.</li>
+                            <li><span style="color:#16a34a; font-weight:700;">✓</span> <strong>Uppercase:</strong> At least one `[A-Z]`.</li>
+                            <li><span style="color:#16a34a; font-weight:700;">✓</span> <strong>Lowercase:</strong> At least one `[a-z]`.</li>
+                            <li><span style="color:#16a34a; font-weight:700;">✓</span> <strong>Numeric:</strong> At least one digit `[0-9]`.</li>
+                            <li><span style="color:#16a34a; font-weight:700;">✓</span> <strong>Special Character:</strong> At least one symbol `[!@#$%^&*...]`.</li>
+                        </ul>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">📢 Granular Step Error Feedback</div>
+                        <ul class="card-list">
+                            <li><strong>Empty Fields:</strong> Specific messages for missing email vs. missing password.</li>
+                            <li><strong>Invalid Format:</strong> Explanatory prompt if email syntax violates RFC standards.</li>
+                            <li><strong>Unregistered User:</strong> Clear prompt guiding user to create an account.</li>
+                            <li><strong>Password Mismatch:</strong> Instant feedback if confirmation password diverges.</li>
+                            <li><strong>Session Expiry:</strong> Actionable alerts if CSRF tokens or sessions lapse.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="callout callout-success">
+                    <strong>Authoritative Security:</strong> Client-side JavaScript provides live visual checklist updates, but server-side PHP validation guarantees zero invalid passwords can ever reach the database.
+                </div>
+            </section>
+
+            <!-- SLIDE 6: GMAIL OTP & RENDER.COM SMTP ENGINE -->
+            <section class="slide" data-slide="6">
+                <div class="slide-badge">Mentor Feedback Point 4 & Member 1 Task</div>
+                <h2 class="slide-title">Gmail SMTP Engine & Cloud Deployment on Render.com</h2>
+                <p class="slide-subtitle">Custom Pure PHP Socket Engine supporting STARTTLS (Port 587) and SSL (Port 465) on cloud containers.</p>
+
+                <div class="grid-2">
+                    <div class="card featured">
+                        <div class="card-title">📧 Socket SMTP Architecture (`mailer.php`)</div>
+                        <ul class="card-list">
+                            <li><strong>Zero Dependencies:</strong> Built directly on `stream_socket_client` and TLS crypto stream handshake without bulky external composer packages.</li>
+                            <li><strong>Dual Port Auto-Fallback:</strong> Tries Port 587 (STARTTLS) and automatically falls back to Port 465 (SSL) if cloud container firewalls block a port.</li>
+                            <li><strong>App Password Normalization:</strong> Automatically cleans spaces from 16-character Google App Passwords (`liqb epsa zpty pqgc`).</li>
+                            <li><strong>15-Minute Expiry:</strong> OTP tokens expire automatically via database timestamp checks.</li>
+                        </ul>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">☁️ Render.com Environment Configuration</div>
+                        <p class="card-desc">Seamless cloud configuration using isolated environment variables:</p>
+                        <div class="arch-box" style="font-size: 11px; margin-top: 8px;">
+<span class="arch-key">DATABASE_URL</span>=<span class="arch-val">postgres://user:pass@host/secure_locker</span>
+<span class="arch-key">SMTP_HOST</span>=<span class="arch-val">smtp.gmail.com</span>
+<span class="arch-key">SMTP_PORT</span>=<span class="arch-val">587</span>
+<span class="arch-key">SMTP_USER</span>=<span class="arch-val">joshimayu62@gmail.com</span>
+<span class="arch-key">SMTP_PASS</span>=<span class="arch-val">liqbepsazptypqgc</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 7: TIME-LIMITED LINK SHARING -->
+            <section class="slide" data-slide="7">
+                <div class="slide-badge">Member 1 Task</div>
+                <h2 class="slide-title">Time-Limited Link Sharing Module</h2>
+                <p class="slide-subtitle">Secure temporary file distribution with cryptographic tokenization and automated expiration.</p>
+
+                <div class="grid-3">
+                    <div class="card featured">
+                        <div class="card-icon">🔑</div>
+                        <div class="card-title">1. Token Generation</div>
+                        <p class="card-desc">Generates a high-entropy 64-character SHA-256 token linked to the specific file and user session.</p>
+                    </div>
+
+                    <div class="card featured">
+                        <div class="card-icon">⏱️</div>
+                        <div class="card-title">2. Flexible Expiration</div>
+                        <p class="card-desc">Supports customizable expiration windows: 1 Hour, 24 Hours, 7 Days, or custom timestamps stored in `file_shares`.</p>
+                    </div>
+
+                    <div class="card featured">
+                        <div class="card-icon">🛑</div>
+                        <div class="card-title">3. Instant Invalidation</div>
+                        <p class="card-desc">Once expired or max downloads are reached, the token is permanently invalidated, rendering the URL unusable.</p>
+                    </div>
+                </div>
+
+                <div class="arch-box" style="margin-top: 16px;">
+                    <span class="arch-highlight">PUBLIC ACCESS FLOW:</span> Recipient visits <span class="arch-val">share.php?token=xyz64</span> ➔ Server queries <span class="arch-key">file_shares</span> ➔ Verifies <span class="arch-val">expires_at > NOW()</span> ➔ Fetches AES Key ➔ Decrypts & Streams Payload directly to client.
+                </div>
+            </section>
+
+            <!-- SLIDE 8: IN-WINDOW FILE PREVIEW & MEDIA PLAYER -->
+            <section class="slide" data-slide="8">
+                <div class="slide-badge">Member 1 Task</div>
+                <h2 class="slide-title">In-Window File Preview & Multi-Format Media Player</h2>
+                <p class="slide-subtitle">Streamed in-modal viewing for videos, audios, PDFs, code, and images without opening new windows.</p>
+
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-title">🎬 Supported Preview Formats</div>
+                        <ul class="card-list">
+                            <li><strong>Media Player:</strong> HTML5 MP4/WebM video player & MP3/WAV audio player with custom controls.</li>
+                            <li><strong>PDF Document Viewer:</strong> High-resolution embedded PDF viewer with page navigation and zoom.</li>
+                            <li><strong>Image Gallery:</strong> Full-resolution lightbox preview for JPG, PNG, WEBP, SVG, and GIF.</li>
+                            <li><strong>Code & Text Viewer:</strong> Formatted syntax preview for PHP, JS, CSS, HTML, JSON, Python, and SQL.</li>
+                        </ul>
+                    </div>
+
+                    <div class="card featured">
+                        <div class="card-title">⚡ Zero-Disk Streaming Architecture</div>
+                        <p class="card-desc"><strong>How on-the-fly decryption works:</strong></p>
+                        <ul class="card-list">
+                            <li>The browser requests `api.php?action=view&id=123`.</li>
+                            <li>Server retrieves the encrypted ciphertext and openssl parameters from PostgreSQL.</li>
+                            <li>Payload is decrypted <strong>in memory</strong> and streamed directly with appropriate `Content-Type` headers.</li>
+                            <li>Decrypted content is <strong>never written to server disk</strong>, maximizing privacy.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 9: FILE RENAME FEATURE & EXTENSION PRESERVATION -->
+            <section class="slide" data-slide="9">
+                <div class="slide-badge">Member 1 Task</div>
+                <h2 class="slide-title">File Rename Engine & Format Preservation</h2>
+                <p class="slide-subtitle">Asynchronous in-place renaming ensuring extension integrity and audit trail recording.</p>
+
+                <div class="grid-2">
+                    <div class="card featured">
+                        <div class="card-title">⚙️ Extension Preservation Algorithm</div>
+                        <p class="card-desc">Prevents file corruption by intelligently isolating the file base name from its extension:</p>
+                        <div class="arch-box" style="font-size: 11px; margin-top: 10px;">
+$ext = pathinfo($original_name, PATHINFO_EXTENSION);
+$cleanName = sanitizeFilename($_POST['new_name']);
+// If user did not supply extension, auto-append original
+if (pathinfo($cleanName, PATHINFO_EXTENSION) !== $ext) {
+    $finalName = $cleanName . '.' . $ext;
+}
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">📊 Key Technical Highlights</div>
+                        <ul class="card-list">
+                            <li><strong>AJAX In-Place Editing:</strong> Users can rename files directly within the dashboard table without full page reloads.</li>
+                            <li><strong>Path Traversal Prevention:</strong> Sanitizes forbidden OS characters (`/`, `\`, `:`, `*`, `?`, `"`, `<`, `>`, `|`).</li>
+                            <li><strong>Activity Audit Logging:</strong> Automatically records rename operations into `activities` table.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 10: UI FRAMEWORK & DESIGN TOKENS -->
+            <section class="slide" data-slide="10">
+                <div class="slide-badge">Member 1 Task</div>
+                <h2 class="slide-title">Designing the Framework for UI</h2>
+                <p class="slide-subtitle">Modern Google Cloud / macOS aesthetic, glassmorphism tokens, and responsive mobile architecture.</p>
+
+                <div class="grid-3">
+                    <div class="card">
+                        <div class="card-icon">🌓</div>
+                        <div class="card-title">Dual Theme Engine</div>
+                        <p class="card-desc">Light Mode & Dark Mode with interactive desktop window preview cards and persistent session preference storage.</p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-icon">📱</div>
+                        <div class="card-title">Mobile Bottom Drawer</div>
+                        <p class="card-desc">Fluid bottom navigation bar with touch-friendly drawer controls optimized for smartphones and tablets.</p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-icon">✨</div>
+                        <div class="card-title">Design Tokens & CSS</div>
+                        <p class="card-desc">Tailored HSL color palettes, crisp vector SVGs, subtle micro-animations, and 100% Vanilla CSS.</p>
+                    </div>
+                </div>
+
+                <div class="callout callout-info" style="margin-top: 16px;">
+                    <strong>PWA Support:</strong> Configured with `manifest.json` and `sw.js` for standalone app installation on Android, iOS, and Windows.
+                </div>
+            </section>
+
+            <!-- SLIDE 11: MENTOR Q&A DEFENSE PREPARATION -->
+            <section class="slide" data-slide="11">
+                <div class="slide-badge">Viva / Review Defense</div>
+                <h2 class="slide-title">Expected Mentor Questions & Technical Answers</h2>
+                <p class="slide-subtitle">Precise technical answers to the most critical architecture questions.</p>
+
+                <div class="grid-2">
+                    <div class="card featured">
+                        <div class="card-title">Q: "Where is user data & files stored?"</div>
+                        <p class="card-desc" style="font-size: 13px;">
+                            <strong>A:</strong> User metadata, Bcrypt hashes, and AES keys are stored in PostgreSQL. Physical file contents are stored as AES-256 ciphertext blobs in the `/uploads/` directory to prevent database bloat and maximize query speed.
+                        </p>
+                    </div>
+
+                    <div class="card featured">
+                        <div class="card-title">Q: "Why validate password on server if JS validates it?"</div>
+                        <p class="card-desc" style="font-size: 13px;">
+                            <strong>A:</strong> Client-side JavaScript can be bypassed by disabling scripts or using direct API calls via Postman/cURL. Server-side validation in PHP is the authoritative security boundary.
+                        </p>
+                    </div>
+
+                    <div class="card featured">
+                        <div class="card-title">Q: "How does SMTP work reliably on Render.com?"</div>
+                        <p class="card-desc" style="font-size: 13px;">
+                            <strong>A:</strong> We use a native TLS stream socket client supporting STARTTLS on port 587 with automated fallback to port 465 SSL, coupled with environment variable App Password sanitization.
+                        </p>
+                    </div>
+
+                    <div class="card featured">
+                        <div class="card-title">Q: "What if someone accesses the server disk directly?"</div>
+                        <p class="card-desc" style="font-size: 13px;">
+                            <strong>A:</strong> Every file on disk is encrypted with a unique 32-byte AES-256 key and 16-byte IV. Without access to the isolated PostgreSQL database, the disk files cannot be decrypted.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SLIDE 12: CONCLUSION & SUMMARY -->
+            <section class="slide" data-slide="12">
+                <div class="slide-badge">Summary</div>
+                <h2 class="slide-title">Conclusion & Member 1 Deliverables Summary</h2>
+                <p class="slide-subtitle">All review objectives achieved and production-ready.</p>
+
+                <div class="grid-4" style="flex: 0.8;">
+                    <div class="card success" style="text-align: center;">
+                        <div style="font-size: 32px; font-weight: 800; color: #16a34a;">100%</div>
+                        <div style="font-weight: 700; margin-top: 4px;">Server Validation</div>
+                        <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Strict 8+ char policy</div>
+                    </div>
+                    <div class="card success" style="text-align: center;">
+                        <div style="font-size: 32px; font-weight: 800; color: #16a34a;">Pure</div>
+                        <div style="font-weight: 700; margin-top: 4px;">SMTP Engine</div>
+                        <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Gmail TLS Socket</div>
+                    </div>
+                    <div class="card success" style="text-align: center;">
+                        <div style="font-size: 32px; font-weight: 800; color: #16a34a;">Hybrid</div>
+                        <div style="font-weight: 700; margin-top: 4px;">Storage Vault</div>
+                        <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Postgres + AES Disk</div>
+                    </div>
+                    <div class="card success" style="text-align: center;">
+                        <div style="font-size: 32px; font-weight: 800; color: #16a34a;">Instant</div>
+                        <div style="font-weight: 700; margin-top: 4px;">In-Modal Preview</div>
+                        <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Multi-format streaming</div>
+                    </div>
+                </div>
+
+                <div class="card featured" style="margin-top: 16px; text-align: center; padding: 24px;">
+                    <h3 style="font-size: 20px; color: #0b57d0; margin-bottom: 6px;">Thank You!</h3>
+                    <p style="font-size: 14.5px; color: #475569;">
+                        I am ready for the live demonstration and any technical questions from the panel.
+                    </p>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- STAGE FOOTER -->
+        <footer class="deck-footer">
+            <div class="progress-bar-wrap">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+
+            <div class="slide-counter" id="slideCounter">Slide 1 of 12</div>
+
+            <div class="nav-buttons">
+                <button class="nav-btn" id="prevBtn" onclick="prevSlide()" disabled>← Previous</button>
+                <button class="nav-btn primary" id="nextBtn" onclick="nextSlide()">Next Slide →</button>
+            </div>
+        </footer>
+    </main>
+
+    <!-- SPEAKER NOTES DRAWER -->
+    <div class="speaker-notes-panel" id="speakerNotesPanel">
+        <div class="speaker-notes-title">🎙️ Speaker Notes (What to say to your mentor)</div>
+        <div class="speaker-notes-body" id="speakerNotesContent">
+            Loading speaker notes...
+        </div>
+    </div>
+
+    <!-- SLIDE INDEX MODAL -->
+    <div class="slide-drawer-modal" id="slideDrawerModal" onclick="closeSlideDrawer(event)">
+        <div class="slide-drawer-grid" id="slideDrawerGrid" onclick="event.stopPropagation()">
+            <!-- Dynamically populated -->
+        </div>
+    </div>
+
+    <script>
+        // Speaker notes mapping for each slide
+        const speakerNotes = {
+            1: "Respected mentor and committee members, I am Mayuresh Joshi. Today I am presenting my contributions as Member 1 for Secure Locker. My core responsibilities encompass the dedicated Gmail OTP authentication system, real-time in-window file preview and media playback, time-limited link sharing, file renaming with extension preservation, and the overall UI framework design.",
+            2: "Here is an overview of my 5 primary tasks. Each module was built to solve specific security and UX challenges: the OTP engine handles automated recovery, the sharing module allows temporary access, the in-window preview streams decrypted media without opening new windows, and the rename tool ensures safe file modification.",
+            3: "Addressing the question of where data is stored: we utilize an enterprise hybrid storage model. PostgreSQL stores structured metadata, user accounts, and cryptographic keys. The physical encrypted file payloads are stored in the server's uploads folder. This guarantees that large 100MB files never slow down database indexing.",
+            4: "Our database design enforces strict referential integrity. When an account is deleted, ON DELETE CASCADE automatically purges all files, share tokens, and activities. We also enforce database-level regex checks on email formats and encryption key string lengths.",
+            5: "To address feedback on password validation, we implemented validatePasswordPolicy on the server. Even if someone attempts to bypass client validation via Postman, the backend strictly rejects passwords lacking 8+ chars, uppercase, lowercase, numbers, or symbols. We also added descriptive error feedback at every login step.",
+            6: "For SMTP on Render.com, we engineered a pure PHP socket client supporting STARTTLS on port 587 and SSL on port 465 with automatic fallback. It automatically cleans whitespace from Google App Passwords and connects seamlessly through cloud container firewalls.",
+            7: "The time-limited link sharing module generates high-entropy 64-character tokens. When a user creates a link, they select an expiry time. Our system checks this timestamp upon access, and automatically invalidates the URL once expired.",
+            8: "The in-window file preview system streams decrypted files directly to modal players for videos, audio, PDFs, code, and images. Crucially, decryption happens entirely in server memory without saving temporary decrypted files to disk.",
+            9: "The file rename feature protects file extensions so users don't accidentally corrupt file formats. It uses pathinfo isolation, sanitizes forbidden filename characters, and records an activity audit log in PostgreSQL.",
+            10: "For the UI framework, we designed a responsive Google Cloud Vault aesthetic featuring a clean light mode, dark mode preview cards, glassmorphism tokens, and a mobile bottom navigation drawer with PWA support.",
+            11: "Here are the direct answers to core defense questions regarding data storage, server-side validation necessity, Render cloud SMTP handling, and physical disk security.",
+            12: "In summary, all assigned modules are fully integrated and tested. The system combines strict cryptographic security with seamless user experience. I am now open to your questions and ready for the live demonstration."
+        };
+
+        let currentSlide = 1;
+        const totalSlides = 12;
+
+        function updateSlide() {
+            // Update active slide class
+            document.querySelectorAll('.slide').forEach(slide => {
+                slide.classList.remove('active');
+                if (parseInt(slide.getAttribute('data-slide')) === currentSlide) {
+                    slide.classList.add('active');
+                }
+            });
+
+            // Update Progress Bar
+            const percent = (currentSlide / totalSlides) * 100;
+            document.getElementById('progressBar').style.width = percent + '%';
+
+            // Update Counter
+            document.getElementById('slideCounter').textContent = `Slide ${currentSlide} of ${totalSlides}`;
+
+            // Update Nav Buttons
+            document.getElementById('prevBtn').disabled = (currentSlide === 1);
+            const nextBtn = document.getElementById('nextBtn');
+            if (currentSlide === totalSlides) {
+                nextBtn.textContent = 'Restart Deck ↺';
+            } else {
+                nextBtn.textContent = 'Next Slide →';
+            }
+
+            // Update Speaker Notes
+            document.getElementById('speakerNotesContent').textContent = speakerNotes[currentSlide] || 'No notes for this slide.';
+        }
+
+        function nextSlide() {
+            if (currentSlide < totalSlides) {
+                currentSlide++;
+            } else {
+                currentSlide = 1;
+            }
+            updateSlide();
+        }
+
+        function prevSlide() {
+            if (currentSlide > 1) {
+                currentSlide--;
+                updateSlide();
+            }
+        }
+
+        function goToSlide(num) {
+            currentSlide = num;
+            updateSlide();
+            closeSlideDrawer();
+        }
+
+        function toggleNotes() {
+            const panel = document.getElementById('speakerNotesPanel');
+            const btn = document.getElementById('notesToggleBtn');
+            panel.classList.toggle('open');
+            btn.classList.toggle('active');
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function toggleSlideDrawer() {
+            const modal = document.getElementById('slideDrawerModal');
+            if (modal.style.display === 'block') {
+                modal.style.display = 'none';
+            } else {
+                buildSlideDrawer();
+                modal.style.display = 'block';
+            }
+        }
+
+        function closeSlideDrawer() {
+            document.getElementById('slideDrawerModal').style.display = 'none';
+        }
+
+        function buildSlideDrawer() {
+            const grid = document.getElementById('slideDrawerGrid');
+            grid.innerHTML = '';
+            const titles = [
+                "Title & Profile",
+                "Member 1 Tasks Overview",
+                "Data Storage Architecture",
+                "PostgreSQL Database Schema",
+                "Server Password Policy & Errors",
+                "Gmail SMTP & Render Cloud",
+                "Time-Limited Link Sharing",
+                "In-Window File Preview",
+                "File Rename & Extensions",
+                "UI Framework & Design",
+                "Mentor Q&A Defense",
+                "Summary & Conclusion"
+            ];
+
+            titles.forEach((title, idx) => {
+                const num = idx + 1;
+                const card = document.createElement('div');
+                card.className = 'slide-thumb-card' + (num === currentSlide ? ' active' : '');
+                card.innerHTML = `
+                    <div class="thumb-num">Slide ${num}</div>
+                    <div class="thumb-title">${title}</div>
+                `;
+                card.onclick = () => goToSlide(num);
+                grid.appendChild(card);
+            });
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+                nextSlide();
+            } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+                prevSlide();
+            } else if (e.key === 'n' || e.key === 'N') {
+                toggleNotes();
+            } else if (e.key === 'f' || e.key === 'F') {
+                toggleFullScreen();
+            } else if (e.key === 'Escape') {
+                closeSlideDrawer();
+            }
+        });
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', function() {
+            updateSlide();
+        });
+    </script>
+</body>
+</html>
