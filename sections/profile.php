@@ -113,27 +113,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['change_passwo
         $stmt->execute([$user_id]);
         $user_data = $stmt->fetch();
         
-        if ($user_data && password_verify($current_password, $user_data['password_hash'])) {
-            if ($new_password === $confirm_password) {
-                if (strlen($new_password) >= 6) {
-                    $new_hash = password_hash($new_password, PASSWORD_BCRYPT);
-                    $stmt = $db->prepare("UPDATE users SET password_hash = ? WHERE id = ?");
-                    $stmt->execute([$new_hash, $user_id]);
-                    
-                    if (function_exists('logActivity')) {
-                        logActivity($user_id, 'password_change', 'Changed account password');
-                    }
-                    
-                    echo '<meta http-equiv="refresh" content="0;url=dashboard.php?section=profile&success=password_changed">';
-                    exit();
-                } else {
-                    $error = "New password must be at least 6 characters";
-                }
-            } else {
-                $error = "New passwords do not match";
-            }
+        if (!$user_data || !password_verify($current_password, $user_data['password_hash'])) {
+            $error = "Current password is incorrect. Please verify your current password.";
         } else {
-            $error = "Current password is incorrect";
+            $policyCheck = validatePasswordPolicy($new_password);
+            if (!$policyCheck['valid']) {
+                $error = "New password policy failed: " . $policyCheck['message'];
+            } elseif ($new_password !== $confirm_password) {
+                $error = "New passwords do not match. Please verify both entries.";
+            } else {
+                $new_hash = password_hash($new_password, PASSWORD_BCRYPT);
+                $stmt = $db->prepare("UPDATE users SET password_hash = ? WHERE id = ?");
+                $stmt->execute([$new_hash, $user_id]);
+                
+                if (function_exists('logActivity')) {
+                    logActivity($user_id, 'password_change', 'Changed account password');
+                }
+                
+                echo '<meta http-equiv="refresh" content="0;url=dashboard.php?section=profile&success=password_changed">';
+                exit();
+            }
         }
     } catch (PDOException $e) {
         $error = "Failed to change password: " . $e->getMessage();

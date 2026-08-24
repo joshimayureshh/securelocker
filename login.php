@@ -7,97 +7,144 @@ if (isLoggedIn()) {
     exit();
 }
 
-$error = '';
-$success = '';
+$alert = [
+    'type' => '',    // 'error', 'success', 'warning', 'info'
+    'message' => ''
+];
+
+// Check for query parameter notifications
+if (isset($_GET['reset']) && $_GET['reset'] === 'success') {
+    $alert = ['type' => 'success', 'message' => 'Password reset successfully. Please sign in with your new password.'];
+} elseif (isset($_GET['registered']) && $_GET['registered'] === '1') {
+    $alert = ['type' => 'success', 'message' => 'Account created successfully! Please sign in.'];
+} elseif (isset($_GET['logout']) && $_GET['logout'] === '1') {
+    $alert = ['type' => 'info', 'message' => 'You have been logged out successfully.'];
+}
+
+$active_tab = 'login'; // 'login' or 'register'
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!validateCSRFToken()) {
-        $error = 'Security token expired. Please try again.';
+        $alert = ['type' => 'warning', 'message' => 'Security session expired. Please refresh the page and try again.'];
     } else {
         $action = $_POST['action'] ?? 'login';
         
+        // ==========================================
+        // 1. LOGIN VALIDATION & AUTHENTICATION
+        // ==========================================
         if ($action === 'login') {
+            $active_tab = 'login';
             $email = sanitize($_POST['email'] ?? '');
             $password = $_POST['password'] ?? '';
             
-            if (empty($email) || empty($password)) {
-                $error = 'Please fill in all fields';
+            if (empty($email)) {
+                $alert = ['type' => 'error', 'message' => 'Please enter your email address.'];
             } elseif (!isValidEmail($email)) {
-                $error = 'Please enter a valid email address';
+                $alert = ['type' => 'error', 'message' => 'Please enter a valid email address.'];
+            } elseif (empty($password)) {
+                $alert = ['type' => 'error', 'message' => 'Please enter your password.'];
             } else {
                 $db = getDB();
                 try {
-                    $stmt = $db->prepare("SELECT id, name, email, password_hash FROM users WHERE email = ?");
+                    $stmt = $db->prepare("SELECT id, name, email, password_hash FROM users WHERE LOWER(email) = LOWER(?)");
                     $stmt->execute([$email]);
                     $user = $stmt->fetch();
                     
-                    if ($user && password_verify($password, $user['password_hash'])) {
+                    if (!$user) {
+                        $alert = ['type' => 'error', 'message' => 'No account found with this email address.'];
+                    } elseif (!password_verify($password, $user['password_hash'])) {
+                        $alert = ['type' => 'error', 'message' => 'Incorrect password. Please try again.'];
+                    } else {
+                        // Successful login
                         $_SESSION['user_id'] = $user['id'];
                         $_SESSION['user_name'] = $user['name'];
                         $_SESSION['user_email'] = $user['email'];
                         
-                        logActivity($user['id'], 'login', 'User logged in');
+                        if (function_exists('logActivity')) {
+                            logActivity($user['id'], 'login', 'User logged in successfully');
+                        }
                         
                         header('Location: dashboard.php');
                         exit();
-                    } else {
-                        $error = 'Invalid email or password';
                     }
                 } catch (PDOException $e) {
-                    $error = 'An error occurred. Please try again.';
+                    error_log("Login DB error: " . $e->getMessage());
+                    $alert = ['type' => 'error', 'message' => 'A secure connection error occurred. Please try again.'];
                 }
             }
-        } elseif ($action === 'register') {
+        } 
+        
+        // ==========================================
+        // 2. REGISTRATION VALIDATION & CREATION
+        // ==========================================
+        elseif ($action === 'register') {
+            $active_tab = 'register';
             $name = sanitize($_POST['name'] ?? '');
             $email = sanitize($_POST['email'] ?? '');
             $password = $_POST['password'] ?? '';
             $confirm_password = $_POST['confirm_password'] ?? '';
             
-            if (empty($name) || empty($email) || empty($password) || empty($confirm_password)) {
-                $error = 'Please fill in all fields';
+            if (empty($name)) {
+                $alert = ['type' => 'error', 'message' => 'Please enter your full name.'];
+            } elseif (strlen($name) < 2) {
+                $alert = ['type' => 'error', 'message' => 'Name must be at least 2 characters long.'];
+            } elseif (empty($email)) {
+                $alert = ['type' => 'error', 'message' => 'Please enter your email address.'];
             } elseif (!isValidEmail($email)) {
-                $error = 'Please enter a valid email address';
-            } elseif (strlen($password) < 6) {
-                $error = 'Password must be at least 6 characters';
-            } elseif ($password !== $confirm_password) {
-                $error = 'Passwords do not match';
+                $alert = ['type' => 'error', 'message' => 'Please enter a valid email address.'];
             } else {
+                // Check if email already exists in database before proceeding
                 $db = getDB();
                 try {
-                    $stmt = $db->prepare("SELECT id FROM users WHERE email = :email");
+                    $stmt = $db->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(:email)");
                     $stmt->execute([':email' => $email]);
                     
                     if ($stmt->fetch()) {
-                        $error = 'Email already registered';
+                        $alert = ['type' => 'error', 'message' => 'An account with this email already exists. Please log in or use another email address.'];
+                    } elseif (empty($password)) {
+                        $alert = ['type' => 'error', 'message' => 'Please enter a password.'];
                     } else {
-                        $password_hash = password_hash($password, PASSWORD_BCRYPT);
-                        
-                        $stmt = $db->prepare("
-                            INSERT INTO users (name, email, password_hash, created_at) 
-                            VALUES (:name, :email, :password_hash, NOW())
-                            RETURNING id
-                        ");
-                        $stmt->execute([
-                            ':name' => $name,
-                            ':email' => $email,
-                            ':password_hash' => $password_hash
-                        ]);
-                        
-                        $result = $stmt->fetch(PDO::FETCH_ASSOC);
-                        $user_id = $result['id'];
-                        
-                        $_SESSION['user_id'] = $user_id;
-                        $_SESSION['user_name'] = $name;
-                        $_SESSION['user_email'] = $email;
-                        
-                        logActivity($user_id, 'register', 'New user registered');
-                        
-                        header('Location: dashboard.php');
-                        exit();
+                        // Validate Password Security Policy
+                        $policyCheck = validatePasswordPolicy($password);
+                        if (!$policyCheck['valid']) {
+                            $alert = ['type' => 'error', 'message' => $policyCheck['message']];
+                        } elseif (empty($confirm_password)) {
+                            $alert = ['type' => 'error', 'message' => 'Please confirm your password.'];
+                        } elseif ($password !== $confirm_password) {
+                            $alert = ['type' => 'error', 'message' => 'Passwords do not match.'];
+                        } else {
+                            // All validations passed -> Secure account creation
+                            $password_hash = password_hash($password, PASSWORD_BCRYPT);
+                            
+                            $stmt = $db->prepare("
+                                INSERT INTO users (name, email, password_hash, created_at) 
+                                VALUES (:name, :email, :password_hash, NOW())
+                                RETURNING id
+                            ");
+                            $stmt->execute([
+                                ':name' => $name,
+                                ':email' => $email,
+                                ':password_hash' => $password_hash
+                            ]);
+                            
+                            $result = $stmt->fetch(PDO::FETCH_ASSOC);
+                            $user_id = $result['id'];
+                            
+                            $_SESSION['user_id'] = $user_id;
+                            $_SESSION['user_name'] = $name;
+                            $_SESSION['user_email'] = $email;
+                            
+                            if (function_exists('logActivity')) {
+                                logActivity($user_id, 'register', 'New user registered and logged in');
+                            }
+                            
+                            header('Location: dashboard.php');
+                            exit();
+                        }
                     }
                 } catch (PDOException $e) {
-                    error_log("Registration error: " . $e->getMessage());
-                    $error = 'An error occurred during registration';
+                    error_log("Registration DB error: " . $e->getMessage());
+                    $alert = ['type' => 'error', 'message' => 'An error occurred during account creation. Please try again.'];
                 }
             }
         }
@@ -108,7 +155,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Sign in | Secure Locker</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= $active_tab === 'register' ? 'Create Account' : 'Sign in' ?> | Secure Locker</title>
     <!-- PWA Manifest & Mobile App Meta Tags -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#061d48">
@@ -133,7 +181,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 24px;
+            padding: 24px 16px;
             color: #1f1f1f;
         }
 
@@ -145,13 +193,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             align-items: center;
         }
 
-        /* ===== MAIN GOOGLE-STYLE CARD ===== */
+        /* ===== MAIN CARD ===== */
         .login-container {
             background: #ffffff;
             border-radius: 28px;
             box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
             width: 100%;
-            padding: 40px 36px 36px;
+            padding: 38px 32px 32px;
             animation: gCardFadeIn 0.35s cubic-bezier(0.2, 0, 0, 1);
         }
 
@@ -172,14 +220,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flex-direction: column;
             align-items: center;
             text-align: center;
-            margin-bottom: 28px;
+            margin-bottom: 24px;
         }
 
         .login-brand-logo {
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
         }
 
         .brand-logo-img {
@@ -193,7 +241,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             font-size: 24px;
             font-weight: 600;
             color: #1f1f1f;
-            margin-bottom: 6px;
+            margin-bottom: 4px;
             letter-spacing: -0.3px;
         }
 
@@ -202,14 +250,120 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             color: #5e5e5e;
         }
 
+        /* ===== ALERTS & MESSAGING SYSTEM (4 STATES) ===== */
+        .alert-container {
+            margin-bottom: 18px;
+        }
+
+        .alert {
+            padding: 12px 14px;
+            border-radius: 12px;
+            font-size: 13.5px;
+            line-height: 1.45;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            position: relative;
+            animation: alertSlideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        @keyframes alertSlideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .alert-icon {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            margin-top: 1px;
+        }
+
+        .alert-icon svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .alert-content {
+            flex: 1;
+            font-weight: 500;
+        }
+
+        .alert-close {
+            flex-shrink: 0;
+            background: none;
+            border: none;
+            font-size: 16px;
+            line-height: 1;
+            cursor: pointer;
+            padding: 2px 4px;
+            opacity: 0.6;
+            transition: opacity 0.2s;
+            color: inherit;
+        }
+
+        .alert-close:hover {
+            opacity: 1;
+        }
+
+        /* 1. Error State */
+        .alert-error {
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+        .alert-error .alert-icon {
+            color: #dc2626;
+        }
+
+        /* 2. Success State */
+        .alert-success {
+            background: #edfdf3;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+        .alert-success .alert-icon {
+            color: #16a34a;
+        }
+
+        /* 3. Warning State */
+        .alert-warning {
+            background: #fffbeb;
+            color: #92400e;
+            border: 1px solid #fde68a;
+        }
+        .alert-warning .alert-icon {
+            color: #d97706;
+        }
+
+        /* 4. Information State */
+        .alert-info {
+            background: #eff6ff;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+        }
+        .alert-info .alert-icon {
+            color: #2563eb;
+        }
+
         /* ===== FORMS ===== */
         .form-group {
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
 
         label {
             display: block;
-            margin-bottom: 7px;
+            margin-bottom: 6px;
             color: #444746;
             font-weight: 600;
             font-size: 13.5px;
@@ -217,10 +371,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         input {
             width: 100%;
-            padding: 13px 16px;
+            padding: 12px 14px;
             border: 1.5px solid #747775;
             border-radius: 12px;
-            font-size: 15px;
+            font-size: 14.5px;
             font-family: inherit;
             transition: all 0.2s ease;
             background: #ffffff;
@@ -240,7 +394,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         .toggle-password {
             position: absolute;
-            right: 12px;
+            right: 10px;
             top: 50%;
             transform: translateY(-50%);
             background: none;
@@ -251,11 +405,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             padding: 6px;
             border-radius: 50%;
             transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         .toggle-password:hover {
             background: rgba(0, 0, 0, 0.06);
             color: #1f1f1f;
+        }
+
+        /* ===== PASSWORD REQUIREMENTS BOX ===== */
+        .password-rules-box {
+            margin-top: 10px;
+            padding: 10px 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .rule-item {
+            font-size: 12px;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .rule-item.valid {
+            color: #16a34a;
+            font-weight: 550;
+        }
+
+        .rule-icon {
+            font-size: 11px;
+            width: 14px;
+            display: inline-block;
+            text-align: center;
         }
 
         /* ===== BUTTONS & ACTIONS ===== */
@@ -272,7 +462,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             color: white;
             transition: all 0.25s ease;
             box-shadow: 0 2px 6px rgba(11, 87, 208, 0.25);
-            margin-top: 10px;
+            margin-top: 8px;
         }
 
         .btn-primary:hover {
@@ -295,9 +485,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .card-actions-row {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            margin-top: 24px;
-            padding-top: 20px;
+            justify-content: center;
+            margin-top: 22px;
+            padding-top: 18px;
             border-top: 1px solid #e5e7eb;
         }
 
@@ -321,7 +511,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         .forgot-link {
             text-align: right;
-            margin-bottom: 16px;
+            margin-bottom: 14px;
         }
 
         .forgot-link a {
@@ -334,29 +524,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         .forgot-link a:hover {
             text-decoration: underline;
-        }
-
-        /* ===== ALERTS ===== */
-        .alert {
-            padding: 12px 16px;
-            border-radius: 12px;
-            margin-bottom: 20px;
-            font-size: 13.5px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .alert-error {
-            background: #fee2e2;
-            color: #991b1b;
-            border: 1px solid #fecaca;
-        }
-
-        .alert-success {
-            background: #dcfce7;
-            color: #166534;
-            border: 1px solid #bbf7d0;
         }
 
         /* ===== HINT TEXT ===== */
@@ -373,42 +540,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             display: flex;
             justify-content: center;
             align-items: center;
-            margin-top: 24px;
+            margin-top: 22px;
             padding: 0 12px;
             font-size: 12px;
             color: #5e5e5e;
             font-weight: 500;
         }
 
-        .login-footer-links {
-            display: flex;
-            gap: 16px;
-        }
-
-        .login-footer a {
-            color: #5e5e5e;
-            text-decoration: none;
-            transition: color 0.2s;
-        }
-
-        body.dark-theme .login-footer a {
-            color: #94a3b8;
-        }
-
-        .login-footer a:hover {
-            color: #0b57d0;
-            text-decoration: underline;
-        }
-
         @media (max-width: 480px) {
             .login-container {
-                padding: 30px 20px 24px;
+                padding: 28px 20px 24px;
                 border-radius: 22px;
-            }
-            .login-footer {
-                flex-direction: column;
-                gap: 10px;
-                text-align: center;
             }
         }
     </style>
@@ -417,8 +559,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="login-wrapper">
         <!-- Main Card -->
         <div class="login-container">
-            <!-- Login Form (Image 2 Aesthetic) -->
-            <div id="loginForm">
+            
+            <!-- 1. SIGN IN FORM -->
+            <div id="loginForm" style="<?= $active_tab === 'register' ? 'display: none;' : '' ?>">
                 <div class="login-brand">
                     <div class="login-brand-logo">
                         <img src="assets/images/logo.png" alt="Secure Locker Logo" class="brand-logo-img">
@@ -428,34 +571,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
                 
                 <div class="login-body">
-                    <?php if ($error): ?>
-                        <div class="alert alert-error">
-                            <span>⚠️</span>
-                            <span><?= htmlspecialchars($error) ?></span>
-                        </div>
-                    <?php endif; ?>
+                    <!-- Alert Notification Container for Login -->
+                    <div id="loginAlertBox" class="alert-container">
+                        <?php if (!empty($alert['message']) && $active_tab === 'login'): ?>
+                            <div class="alert alert-<?= htmlspecialchars($alert['type']) ?>" id="serverLoginAlert">
+                                <span class="alert-icon">
+                                    <?php if ($alert['type'] === 'success'): ?>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                                    <?php elseif ($alert['type'] === 'warning'): ?>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                                    <?php elseif ($alert['type'] === 'info'): ?>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                                    <?php else: ?>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                                    <?php endif; ?>
+                                </span>
+                                <span class="alert-content"><?= htmlspecialchars($alert['message']) ?></span>
+                                <button type="button" class="alert-close" onclick="dismissAlert(this)">&times;</button>
+                            </div>
+                        <?php endif; ?>
+                    </div>
                     
-                    <?php if ($success): ?>
-                        <div class="alert alert-success">
-                            <span>✅</span>
-                            <span><?= htmlspecialchars($success) ?></span>
-                        </div>
-                    <?php endif; ?>
-                    
-                    <form method="POST">
+                    <form method="POST" id="signInForm" onsubmit="return handleLoginSubmit(this)">
                         <input type="hidden" name="csrf_token" value="<?= generateCSRFToken() ?>">
                         <input type="hidden" name="action" value="login">
                         
                         <div class="form-group">
-                            <label>Email address</label>
-                            <input type="email" name="email" required placeholder="name@example.com" value="<?= isset($_POST['email']) ? htmlspecialchars($_POST['email']) : '' ?>" autocomplete="email">
+                            <label for="loginEmail">Email address</label>
+                            <input type="text" name="email" id="loginEmail" placeholder="name@example.com" value="<?= (isset($_POST['action']) && $_POST['action'] === 'login' && isset($_POST['email'])) ? htmlspecialchars($_POST['email']) : '' ?>" autocomplete="email">
                         </div>
                         
                         <div class="form-group">
-                            <label>Password</label>
+                            <label for="loginPassword">Password</label>
                             <div class="password-field">
-                                <input type="password" name="password" id="loginPassword" required placeholder="Enter password" autocomplete="current-password">
-                                <button type="button" class="toggle-password" onclick="togglePassword('loginPassword', this)">👁️</button>
+                                <input type="password" name="password" id="loginPassword" placeholder="Enter password" autocomplete="current-password">
+                                <button type="button" class="toggle-password" onclick="togglePassword('loginPassword', this)" aria-label="Toggle password visibility">👁️</button>
                             </div>
                         </div>
 
@@ -463,7 +613,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <a href="forgot_password.php">Forgot password?</a>
                         </div>
                         
-                        <button type="submit" class="btn-primary">Sign in</button>
+                        <button type="submit" class="btn-primary" id="loginSubmitBtn">Sign in</button>
                         
                         <div class="card-actions-row">
                             <button type="button" class="btn-text-action" onclick="showSignup()">Create account</button>
@@ -472,8 +622,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             </div>
             
-            <!-- Signup Form (Image 2 Aesthetic) -->
-            <div id="signupForm" style="display: none;">
+            <!-- 2. SIGN UP / REGISTRATION FORM -->
+            <div id="signupForm" style="<?= $active_tab !== 'register' ? 'display: none;' : '' ?>">
                 <div class="login-brand">
                     <div class="login-brand-logo">
                         <img src="assets/images/logo.png" alt="Secure Locker Logo" class="brand-logo-img">
@@ -483,38 +633,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
                 
                 <div class="login-body">
-                    <form method="POST">
+                    <!-- Alert Notification Container for Registration -->
+                    <div id="signupAlertBox" class="alert-container">
+                        <?php if (!empty($alert['message']) && $active_tab === 'register'): ?>
+                            <div class="alert alert-<?= htmlspecialchars($alert['type']) ?>" id="serverSignupAlert">
+                                <span class="alert-icon">
+                                    <?php if ($alert['type'] === 'success'): ?>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                                    <?php elseif ($alert['type'] === 'warning'): ?>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                                    <?php elseif ($alert['type'] === 'info'): ?>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                                    <?php else: ?>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                                    <?php endif; ?>
+                                </span>
+                                <span class="alert-content"><?= htmlspecialchars($alert['message']) ?></span>
+                                <button type="button" class="alert-close" onclick="dismissAlert(this)">&times;</button>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                    
+                    <form method="POST" id="registerForm" onsubmit="return handleRegisterSubmit(this)">
                         <input type="hidden" name="csrf_token" value="<?= generateCSRFToken() ?>">
                         <input type="hidden" name="action" value="register">
                         
                         <div class="form-group">
-                            <label>Full Name</label>
-                            <input type="text" name="name" required placeholder="e.g. Rahul Sharma" autocomplete="name">
+                            <label for="regName">Full Name</label>
+                            <input type="text" name="name" id="regName" placeholder="e.g. Rahul Sharma" value="<?= (isset($_POST['action']) && $_POST['action'] === 'register' && isset($_POST['name'])) ? htmlspecialchars($_POST['name']) : '' ?>" autocomplete="name">
                         </div>
                         
                         <div class="form-group">
-                            <label>Email address</label>
-                            <input type="email" name="email" required placeholder="name@example.com" autocomplete="email">
+                            <label for="regEmail">Email address</label>
+                            <input type="text" name="email" id="regEmail" placeholder="name@example.com" value="<?= (isset($_POST['action']) && $_POST['action'] === 'register' && isset($_POST['email'])) ? htmlspecialchars($_POST['email']) : '' ?>" autocomplete="email">
                         </div>
                         
                         <div class="form-group">
-                            <label>Password</label>
+                            <label for="signupPassword">Password</label>
                             <div class="password-field">
-                                <input type="password" name="password" id="signupPassword" required minlength="6" placeholder="At least 6 characters" autocomplete="new-password">
-                                <button type="button" class="toggle-password" onclick="togglePassword('signupPassword', this)">👁️</button>
+                                <input type="password" name="password" id="signupPassword" placeholder="Create a strong password" autocomplete="new-password" oninput="checkSignupPassword(this.value)">
+                                <button type="button" class="toggle-password" onclick="togglePassword('signupPassword', this)" aria-label="Toggle password visibility">👁️</button>
                             </div>
-                            <small class="hint-text">Use 6 or more characters with letters & numbers</small>
+                            
+                            <!-- Interactive Password Requirements List -->
+                            <div class="password-rules-box" id="passwordRulesBox">
+                                <div class="rule-item" id="ruleLength"><span class="rule-icon">⚪</span> At least 8 characters</div>
+                                <div class="rule-item" id="ruleUpper"><span class="rule-icon">⚪</span> At least one uppercase letter (A-Z)</div>
+                                <div class="rule-item" id="ruleLower"><span class="rule-icon">⚪</span> At least one lowercase letter (a-z)</div>
+                                <div class="rule-item" id="ruleNumber"><span class="rule-icon">⚪</span> At least one number (0-9)</div>
+                                <div class="rule-item" id="ruleSpecial"><span class="rule-icon">⚪</span> At least one special symbol (!@#$%^&*)</div>
+                            </div>
                         </div>
                         
                         <div class="form-group">
-                            <label>Confirm Password</label>
+                            <label for="confirmPassword">Confirm Password</label>
                             <div class="password-field">
-                                <input type="password" name="confirm_password" id="confirmPassword" required placeholder="Re-enter password" autocomplete="new-password">
-                                <button type="button" class="toggle-password" onclick="togglePassword('confirmPassword', this)">👁️</button>
+                                <input type="password" name="confirm_password" id="confirmPassword" placeholder="Re-enter password" autocomplete="new-password" oninput="checkPasswordMatch()">
+                                <button type="button" class="toggle-password" onclick="togglePassword('confirmPassword', this)" aria-label="Toggle password visibility">👁️</button>
                             </div>
+                            <small id="matchStatus" class="hint-text" style="display: none;"></small>
                         </div>
                         
-                        <button type="submit" class="btn-primary">Create account</button>
+                        <button type="submit" class="btn-primary" id="registerSubmitBtn">Create account</button>
                         
                         <div class="card-actions-row">
                             <button type="button" class="btn-text-action" onclick="showLogin()">Sign in instead</button>
@@ -524,13 +704,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         </div>
 
-        <!-- Footer with Secure Locker name in exact font and color -->
+        <!-- Footer -->
         <div class="login-footer">
             <span>Secure Locker</span>
         </div>
     </div>
     
     <script>
+        // ==========================================
+        // UI ALERT SYSTEM (SUCCESS / ERROR / WARNING / INFO)
+        // ==========================================
+        function showAlert(type, message, targetContainerId) {
+            const container = document.getElementById(targetContainerId);
+            if (!container) return;
+
+            let iconSvg = '';
+            if (type === 'success') {
+                iconSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+            } else if (type === 'warning') {
+                iconSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+            } else if (type === 'info') {
+                iconSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+            } else {
+                iconSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
+            }
+
+            container.innerHTML = `
+                <div class="alert alert-${type}">
+                    <span class="alert-icon">${iconSvg}</span>
+                    <span class="alert-content">${escapeHtml(message)}</span>
+                    <button type="button" class="alert-close" onclick="dismissAlert(this)">&times;</button>
+                </div>
+            `;
+
+            // Auto dismiss after 6 seconds
+            setupAutoDismiss(container.querySelector('.alert'));
+        }
+
+        function dismissAlert(btn) {
+            const alert = btn.closest('.alert');
+            if (alert) {
+                alert.style.opacity = '0';
+                alert.style.transform = 'translateY(-6px)';
+                setTimeout(() => alert.remove(), 250);
+            }
+        }
+
+        function setupAutoDismiss(alertElem) {
+            if (!alertElem) return;
+            setTimeout(() => {
+                if (alertElem && alertElem.parentNode) {
+                    alertElem.style.opacity = '0';
+                    alertElem.style.transform = 'translateY(-6px)';
+                    setTimeout(() => alertElem.remove(), 250);
+                }
+            }, 6000);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ==========================================
+        // SWITCH BETWEEN LOGIN & REGISTER
+        // ==========================================
         function showSignup() {
             document.getElementById('loginForm').style.display = 'none';
             document.getElementById('signupForm').style.display = 'block';
@@ -545,28 +784,160 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         function togglePassword(inputId, btn) {
             const input = document.getElementById(inputId);
-            input.type = input.type === 'password' ? 'text' : 'password';
-            btn.textContent = input.type === 'password' ? '👁️' : '👁️‍🗨️';
+            if (!input) return;
+            const isPassword = input.type === 'password';
+            input.type = isPassword ? 'text' : 'password';
+            btn.textContent = isPassword ? '👁️‍🗨️' : '👁️';
+        }
+
+        // ==========================================
+        // CLIENT-SIDE VALIDATION & HELPER CHECKS
+        // ==========================================
+        function isValidEmailClient(email) {
+            const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            return re.test(String(email).toLowerCase());
+        }
+
+        function handleLoginSubmit(form) {
+            const email = form.email.value.trim();
+            const password = form.password.value;
+
+            if (!email) {
+                showAlert('error', 'Please enter your email address.', 'loginAlertBox');
+                form.email.focus();
+                return false;
+            }
+            if (!isValidEmailClient(email)) {
+                showAlert('error', 'Please enter a valid email address.', 'loginAlertBox');
+                form.email.focus();
+                return false;
+            }
+            if (!password) {
+                showAlert('error', 'Please enter your password.', 'loginAlertBox');
+                form.password.focus();
+                return false;
+            }
+
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = 'Signing in...';
+            }
+            return true;
+        }
+
+        function handleRegisterSubmit(form) {
+            const name = form.name.value.trim();
+            const email = form.email.value.trim();
+            const password = form.password.value;
+            const confirmPassword = form.confirm_password.value;
+
+            if (!name) {
+                showAlert('error', 'Please enter your full name.', 'signupAlertBox');
+                form.name.focus();
+                return false;
+            }
+            if (name.length < 2) {
+                showAlert('error', 'Name must be at least 2 characters long.', 'signupAlertBox');
+                form.name.focus();
+                return false;
+            }
+            if (!email) {
+                showAlert('error', 'Please enter your email address.', 'signupAlertBox');
+                form.email.focus();
+                return false;
+            }
+            if (!isValidEmailClient(email)) {
+                showAlert('error', 'Please enter a valid email address.', 'signupAlertBox');
+                form.email.focus();
+                return false;
+            }
+            if (!password) {
+                showAlert('error', 'Please enter a password.', 'signupAlertBox');
+                form.password.focus();
+                return false;
+            }
+
+            // Client check for policy
+            const policyIssues = [];
+            if (password.length < 8) policyIssues.push('At least 8 characters');
+            if (!/[A-Z]/.test(password)) policyIssues.push('At least one uppercase letter (A-Z)');
+            if (!/[a-z]/.test(password)) policyIssues.push('At least one lowercase letter (a-z)');
+            if (!/[0-9]/.test(password)) policyIssues.push('At least one number (0-9)');
+            if (!/[!@#$%^&*()\-_=+{};:,<.>\/?~`|\[\]]/.test(password)) policyIssues.push('At least one special character (!@#$%^&* etc.)');
+
+            if (policyIssues.length > 0) {
+                showAlert('error', 'Password must meet all security requirements shown below.', 'signupAlertBox');
+                form.password.focus();
+                return false;
+            }
+
+            if (!confirmPassword) {
+                showAlert('error', 'Please confirm your password.', 'signupAlertBox');
+                form.confirm_password.focus();
+                return false;
+            }
+            if (password !== confirmPassword) {
+                showAlert('error', 'Passwords do not match.', 'signupAlertBox');
+                form.confirm_password.focus();
+                return false;
+            }
+
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = 'Creating account...';
+            }
+            return true;
+        }
+
+        function setRuleStatus(elemId, isValid) {
+            const el = document.getElementById(elemId);
+            if (!el) return;
+            if (isValid) {
+                el.classList.add('valid');
+                el.querySelector('.rule-icon').textContent = '✅';
+            } else {
+                el.classList.remove('valid');
+                el.querySelector('.rule-icon').textContent = '⚪';
+            }
+        }
+
+        function checkSignupPassword(pwd) {
+            setRuleStatus('ruleLength', pwd.length >= 8);
+            setRuleStatus('ruleUpper', /[A-Z]/.test(pwd));
+            setRuleStatus('ruleLower', /[a-z]/.test(pwd));
+            setRuleStatus('ruleNumber', /[0-9]/.test(pwd));
+            setRuleStatus('ruleSpecial', /[!@#$%^&*()\-_=+{};:,<.>\/?~`|\[\]]/.test(pwd));
+            checkPasswordMatch();
+        }
+
+        function checkPasswordMatch() {
+            const pwd = document.getElementById('signupPassword').value;
+            const confirm = document.getElementById('confirmPassword').value;
+            const matchStatus = document.getElementById('matchStatus');
+            
+            if (!confirm) {
+                matchStatus.style.display = 'none';
+                return;
+            }
+            
+            matchStatus.style.display = 'block';
+            if (pwd === confirm) {
+                matchStatus.style.color = '#16a34a';
+                matchStatus.textContent = '✅ Passwords match';
+            } else {
+                matchStatus.style.color = '#dc2626';
+                matchStatus.textContent = '❌ Passwords do not match';
+            }
         }
 
         document.addEventListener('DOMContentLoaded', function() {
             // Keep login and registration strictly in clean light mode
             document.body.classList.remove('dark-theme');
 
-            <?php if ($error && isset($_POST['action']) && $_POST['action'] === 'register'): ?>
-            showSignup();
-            <?php endif; ?>
-        });
-
-        // Prevent double submission
-        document.querySelectorAll('form').forEach(form => {
-            form.addEventListener('submit', function() {
-                const btn = this.querySelector('button[type="submit"]');
-                if (btn) {
-                    btn.disabled = true;
-                    btn.innerHTML = 'Signing in...';
-                }
-            });
+            // Setup auto-dismiss on any server-rendered alerts
+            document.querySelectorAll('.alert').forEach(alert => setupAutoDismiss(alert));
         });
     </script>
     <script src="js/pwa.js"></script>

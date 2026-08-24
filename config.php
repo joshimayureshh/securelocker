@@ -24,9 +24,9 @@ define('UPLOAD_DIR', getenv('UPLOAD_DIR') ?: (__DIR__ . '/uploads'));
 define('SMTP_ENABLED', true);
 define('SMTP_HOST', getenv('SMTP_HOST') ?: 'smtp.gmail.com');
 define('SMTP_PORT', (int)(getenv('SMTP_PORT') ?: 587));
-define('SMTP_USER', getenv('SMTP_USER') ?: 'joshimayu62@gmail.com');
-define('SMTP_PASS', getenv('SMTP_PASS') ?: 'liqb epsa zpty pqgc');
-define('SMTP_FROM_EMAIL', getenv('SMTP_FROM_EMAIL') ?: 'joshimayu62@gmail.com');
+define('SMTP_USER', getenv('SMTP_USER') ?: 'mail.securelocker@gmail.com');
+define('SMTP_PASS', getenv('SMTP_PASS') ?: 'iyvh xiiq vpcd nlxs');
+define('SMTP_FROM_EMAIL', getenv('SMTP_FROM_EMAIL') ?: 'mail.securelocker@gmail.com');
 define('SMTP_FROM_NAME', getenv('SMTP_FROM_NAME') ?: 'Secure Locker');
 
 // Linux & Cloud-optimized settings
@@ -132,6 +132,37 @@ function sanitize($data) {
 // Validate email
 function isValidEmail($email) {
     return filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
+}
+
+// Strict Server-Side Password Policy Validator
+function validatePasswordPolicy($password) {
+    $errors = [];
+    
+    if (strlen($password) < 8) {
+        $errors[] = 'Password must be at least 8 characters long';
+    }
+    if (!preg_match('/[A-Z]/', $password)) {
+        $errors[] = 'Password must contain at least one uppercase letter (A-Z)';
+    }
+    if (!preg_match('/[a-z]/', $password)) {
+        $errors[] = 'Password must contain at least one lowercase letter (a-z)';
+    }
+    if (!preg_match('/[0-9]/', $password)) {
+        $errors[] = 'Password must contain at least one number (0-9)';
+    }
+    if (!preg_match('/[!@#$%^&*()\-_=+{};:,<.>\/?~`|\[\]]/', $password)) {
+        $errors[] = 'Password must contain at least one special character (!@#$%^&* etc.)';
+    }
+    
+    if (empty($errors)) {
+        return ['valid' => true, 'message' => '', 'errors' => []];
+    }
+    
+    return [
+        'valid' => false,
+        'message' => implode('. ', $errors) . '.',
+        'errors' => $errors
+    ];
 }
 
 // Get file icon (Crisp Modern Vector SVG)

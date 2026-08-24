@@ -13,6 +13,11 @@ CREATE TABLE users (
     country VARCHAR(50),
     bio TEXT,
     avatar_path VARCHAR(10),  -- Stores emoji character (max 10 chars for multi-char emojis)
+    reset_token VARCHAR(10),
+    reset_expires_at TIMESTAMP,
+    reset_attempts INTEGER DEFAULT 0,
+    reset_attempt_time TIMESTAMP,
+    reset_lockout_until TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT check_email_format CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'),
     CONSTRAINT check_phone_format CHECK (phone IS NULL OR phone ~* '^[0-9+\-\s()]{10,20}$')

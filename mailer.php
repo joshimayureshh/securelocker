@@ -9,46 +9,93 @@ class SMTPEmailSender {
     private $password;
     private $fromEmail;
     private $fromName;
-    private $timeout = 10;
-    private $debug = false;
+    private $timeout = 15;
+    private $lastError = '';
 
     public function __construct($host, $port, $username, $password, $fromEmail, $fromName) {
         $this->host = $host;
         $this->port = intval($port);
-        $this->username = $username;
-        $this->password = $password;
-        $this->fromEmail = $fromEmail;
-        $this->fromName = $fromName;
+        $this->username = trim($username);
+        // Clean any spaces or quotes from App Password (e.g. "abcd efgh ijkl mnop")
+        $this->password = str_replace([' ', "\t", "\r", "\n", '"', "'"], '', (string)$password);
+        $this->fromEmail = trim($fromEmail);
+        $this->fromName = trim($fromName);
+    }
+
+    public function getLastError() {
+        return $this->lastError;
     }
 
     public function send($toEmail, $toName, $subject, $htmlContent) {
         if (empty($this->username) || empty($this->password) || $this->username === 'your-email@gmail.com') {
-            error_log("SMTP Error: Gmail credentials are not configured in config.php");
+            $this->lastError = "SMTP Error: Gmail credentials are not configured in config.php";
+            error_log($this->lastError);
             return false;
         }
 
-        $host_prefix = ($this->port === 465) ? 'ssl://' : '';
-        $socket = @fsockopen($host_prefix . $this->host, $this->port, $errno, $errstr, $this->timeout);
+        // Try primary port, and if it fails due to cloud firewall/TLS, try alternate port (587 <-> 465)
+        $primaryPort = $this->port;
+        $fallbackPort = ($primaryPort === 465) ? 587 : 465;
+
+        $sent = $this->attemptSend($toEmail, $toName, $subject, $htmlContent, $primaryPort);
+        if (!$sent && !empty($this->lastError)) {
+            error_log("Primary SMTP attempt failed on port $primaryPort. Retrying on port $fallbackPort...");
+            $sent = $this->attemptSend($toEmail, $toName, $subject, $htmlContent, $fallbackPort);
+        }
+
+        return $sent;
+    }
+
+    private function attemptSend($toEmail, $toName, $subject, $htmlContent, $port) {
+        $isSSL = ($port === 465);
+        $remoteSocket = ($isSSL ? 'ssl://' : 'tcp://') . $this->host . ':' . $port;
+
+        // SSL stream context optimized for Linux Docker containers & cloud providers (Render, AWS, DigitalOcean)
+        $context = stream_context_create([
+            'ssl' => [
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true,
+                'SNI_enabled' => true,
+                'peer_name' => $this->host
+            ]
+        ]);
+
+        $socket = @stream_socket_client(
+            $remoteSocket,
+            $errno,
+            $errstr,
+            $this->timeout,
+            STREAM_CLIENT_CONNECT,
+            $context
+        );
+
         if (!$socket) {
-            error_log("SMTP Connection Error: $errstr ($errno)");
+            $this->lastError = "SMTP Connection failed to $remoteSocket: $errstr ($errno)";
+            error_log($this->lastError);
             return false;
         }
+
+        stream_set_timeout($socket, $this->timeout);
 
         $response = fgets($socket, 515);
         if (substr($response, 0, 3) !== '220') {
+            $this->lastError = "Invalid SMTP Banner: $response";
             fclose($socket);
             return false;
         }
 
         // Send EHLO
-        fputs($socket, "EHLO " . gethostname() . "\r\n");
-        $this->readFullResponse($socket);
+        $clientHost = (isset($_SERVER['SERVER_NAME']) && $_SERVER['SERVER_NAME'] !== '_') ? $_SERVER['SERVER_NAME'] : 'localhost';
+        fputs($socket, "EHLO " . $clientHost . "\r\n");
+        $ehloResponse = $this->readFullResponse($socket);
 
         // Send STARTTLS if port 587
-        if ($this->port === 587) {
+        if ($port === 587) {
             fputs($socket, "STARTTLS\r\n");
             $response = fgets($socket, 515);
             if (substr($response, 0, 3) !== '220') {
+                $this->lastError = "STARTTLS rejected: $response";
                 fclose($socket);
                 return false;
             }
@@ -62,14 +109,15 @@ class SMTPEmailSender {
                 $crypto_method |= STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT;
             }
 
-            if (!stream_socket_enable_crypto($socket, true, $crypto_method)) {
+            if (!@stream_socket_enable_crypto($socket, true, $crypto_method)) {
+                $this->lastError = "Failed to enable TLS encryption handshake";
                 fclose($socket);
-                error_log("SMTP Error: Failed to enable TLS encryption");
+                error_log($this->lastError);
                 return false;
             }
 
-            // Re-send EHLO after TLS
-            fputs($socket, "EHLO " . gethostname() . "\r\n");
+            // Re-send EHLO after TLS handshake
+            fputs($socket, "EHLO " . $clientHost . "\r\n");
             $this->readFullResponse($socket);
         }
 
@@ -77,6 +125,7 @@ class SMTPEmailSender {
         fputs($socket, "AUTH LOGIN\r\n");
         $response = fgets($socket, 515);
         if (substr($response, 0, 3) !== '334') {
+            $this->lastError = "AUTH LOGIN not accepted: $response";
             fclose($socket);
             return false;
         }
@@ -85,16 +134,18 @@ class SMTPEmailSender {
         fputs($socket, base64_encode($this->username) . "\r\n");
         $response = fgets($socket, 515);
         if (substr($response, 0, 3) !== '334') {
+            $this->lastError = "Username rejected: $response";
             fclose($socket);
             return false;
         }
 
         // Send Base64 Password
-        fputs($socket, base64_encode(str_replace(' ', '', $this->password)) . "\r\n");
+        fputs($socket, base64_encode($this->password) . "\r\n");
         $response = fgets($socket, 515);
         if (substr($response, 0, 3) !== '235') {
+            $this->lastError = "SMTP Authentication failed (Check Gmail App Password): $response";
             fclose($socket);
-            error_log("SMTP Auth Error: Invalid Gmail username or App Password");
+            error_log($this->lastError);
             return false;
         }
 
@@ -102,6 +153,7 @@ class SMTPEmailSender {
         fputs($socket, "MAIL FROM: <" . $this->fromEmail . ">\r\n");
         $response = fgets($socket, 515);
         if (substr($response, 0, 3) !== '250') {
+            $this->lastError = "MAIL FROM rejected: $response";
             fclose($socket);
             return false;
         }
@@ -110,6 +162,7 @@ class SMTPEmailSender {
         fputs($socket, "RCPT TO: <" . $toEmail . ">\r\n");
         $response = fgets($socket, 515);
         if (substr($response, 0, 3) !== '250') {
+            $this->lastError = "RCPT TO rejected: $response";
             fclose($socket);
             return false;
         }
@@ -118,6 +171,7 @@ class SMTPEmailSender {
         fputs($socket, "DATA\r\n");
         $response = fgets($socket, 515);
         if (substr($response, 0, 3) !== '354') {
+            $this->lastError = "DATA command rejected: $response";
             fclose($socket);
             return false;
         }
@@ -129,7 +183,7 @@ class SMTPEmailSender {
         $headers .= "To: =?UTF-8?B?" . base64_encode($toName) . "?= <" . $toEmail . ">\r\n";
         $headers .= "Subject: =?UTF-8?B?" . base64_encode($subject) . "?=\r\n";
         $headers .= "Date: " . date('r') . "\r\n";
-        $headers .= "X-Mailer: SecureLocker-Mailer\r\n";
+        $headers .= "X-Mailer: SecureLocker-CloudMailer\r\n";
 
         $fullPayload = $headers . "\r\n" . $htmlContent . "\r\n.\r\n";
         fputs($socket, $fullPayload);
